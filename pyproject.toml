@@ -4,7 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "quack-kernels"
-dynamic = ["version"]
+# Fork build workaround: upstream uses `dynamic = ["version"]` with `attr = "quack.__version__"`,
+# which imports quack/__init__.py (→ CuTeDSL) during PEP 517 metadata resolution — before build deps
+# exist in the isolated build — so pixi/uv fall back to `0a0.dev0` (violates fa4's quack-kernels>=0.5.3).
+# Pin statically for the editable install. Revert to dynamic once quack/__init__.py is import-safe at
+# metadata time (an upstream PR candidate). Base is upstream main @ 48d4178, __version__ "0.6.1".
+version = "0.6.1"
 requires-python = ">=3.10"
 dependencies = [
     "nvidia-cutlass-dsl==4.6.1",
@@ -30,8 +35,9 @@ dev = [
 where = ["."]
 include = ["quack*"]
 
-[tool.setuptools.dynamic]
-version = {attr = "quack.__version__"}
+# Fork: paired with the static `version` above (build workaround).
+# [tool.setuptools.dynamic]
+# version = {attr = "quack.__version__"}
 
 [[tool.uv.index]]
 name = "pytorch-cu130"
