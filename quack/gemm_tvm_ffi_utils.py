@@ -308,17 +308,18 @@ def make_fake_scheduler_args(has_semaphore, has_batch_idx_permute, l_sym, has_ag
     )
 
 
-def make_varlen_args(cu_seqlens_m, cu_seqlens_k, A_idx):
+def make_varlen_args(cu_seqlens_m, cu_seqlens_k, A_idx, seqused_k=None):
     if cu_seqlens_m is None and cu_seqlens_k is None:
         return None
     return VarlenArguments(
         mCuSeqlensM=cu_seqlens_m,
         mCuSeqlensK=cu_seqlens_k,
         mAIdx=A_idx,
+        mSequsedK=seqused_k,
     )
 
 
-def make_fake_varlen_args(varlen_m, varlen_k, gather_A, aidx_len):
+def make_fake_varlen_args(varlen_m, varlen_k, gather_A, aidx_len, seqused_k=False):
     if not varlen_m and not varlen_k:
         return None
     num_seqlens = cute.sym_int()
@@ -331,6 +332,12 @@ def make_fake_varlen_args(varlen_m, varlen_k, gather_A, aidx_len):
         ),
         mAIdx=(
             fake_tensor(Int32, (aidx_len,), leading_dim=0, divisibility=4) if gather_A else None
+        ),
+        # (l,) per-batch real K-length; a fresh symbolic extent (bound at launch).
+        mSequsedK=(
+            fake_tensor(Int32, (cute.sym_int(),), leading_dim=0, divisibility=4)
+            if seqused_k
+            else None
         ),
     )
 
