@@ -453,7 +453,16 @@ def to_nvfp4(x: torch.Tensor, block_size: int = 16, per_tensor_scale=None):
 # = 64`: config assignments are thread-local, and backward-pass shapes compile
 # on the autograd worker thread, which would still see the default 8.
 # ---------------------------------------------------------------------------
-_COMPILE_KW = dict(dynamic=False, recompile_limit=64)
+# `recompile_limit` became a per-call torch.compile kwarg in torch 2.13. On older
+# torch just omit it — do NOT set torch._dynamo.config.recompile_limit as a fallback:
+# that's process-global (affects every torch.compile in the process) and thread-local
+# (misses the autograd worker thread anyway, which is the whole reason the per-call
+# kwarg is used here). Omitting it accepts dynamo's default limit (8); the only cost
+# is a possible eager fallback if these fp8/fp4 quantizers see >8 distinct shapes.
+if torch.__version__ >= "2.13":
+    _COMPILE_KW = dict(dynamic=False, recompile_limit=64)
+else:
+    _COMPILE_KW = dict(dynamic=False)
 
 to_mx_compiled = torch.compile(to_mx, **_COMPILE_KW)
 to_mx_e5m2_compiled = torch.compile(to_mx_e5m2, **_COMPILE_KW)

@@ -254,9 +254,12 @@ BLOCKSCALED_FORMATS = {
 # compiled (static shapes) so the swizzle fuses into a couple of kernels instead
 # of an eager pad/permute/contiguous chain; see the dynamic=False and
 # recompile_limit notes in quantize.py (per-wrapper limit: config is thread-local)
-_pack_scale_compiled = torch.compile(
-    pack_scale_2d_to_blocked_contig, dynamic=False, recompile_limit=64
-)
+# `recompile_limit` became a per-call torch.compile kwarg in torch 2.13; on older
+# torch just omit it (don't mutate the global/thread-local dynamo config). See quantize.py.
+_pack_scale_kw = dict(dynamic=False)
+if torch.__version__ >= "2.13":
+    _pack_scale_kw["recompile_limit"] = 64
+_pack_scale_compiled = torch.compile(pack_scale_2d_to_blocked_contig, **_pack_scale_kw)
 
 
 def blockscaled_quantize(
